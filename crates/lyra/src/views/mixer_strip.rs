@@ -10,7 +10,14 @@ use crate::icons::{IconName, paint_icon};
 use crate::state::{SettingsTab, UiState, mic_label};
 use crate::theme::{Palette, font_body, with_alpha};
 use crate::views::ActionCtx;
-use crate::widgets::{ButtonVariant, fader, pill_button_with_keycaps};
+use crate::widgets::{ButtonVariant, fader, pill_button_width, pill_button_with_keycaps};
+
+const CHANNEL_GAP: f32 = 16.0;
+const MIN_CHANNEL_W: f32 = 150.0;
+/// Fits the longest channel label next to its percentage.
+const MIN_ONE_ROW_CHANNEL_W: f32 = 192.0;
+const SECTION_GAP: f32 = 20.0;
+const END_GAP: f32 = 10.0;
 
 pub fn show(ui: &mut Ui, p: &Palette, state: &mut UiState, actions: &mut ActionCtx<'_>) {
     // Top border line
@@ -29,17 +36,11 @@ pub fn show(ui: &mut Ui, p: &Palette, state: &mut UiState, actions: &mut ActionC
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             let avail_w = ui.available_width();
-            let wrap_end = avail_w < 840.0;
+            let end_w = stop_all_width(ui, state) + END_GAP + output_status_width(ui, state);
 
-            if wrap_end {
-                draw_channels(ui, p, state, actions, avail_w);
-                ui.add_space(12.0);
-                draw_end_controls(ui, p, state, actions);
-            } else {
-                let end_reserve = 296.0f32.min(avail_w * 0.34);
-                let channels_w = (avail_w - end_reserve - 20.0).max(320.0);
+            if let Some(channels_w) = one_row_channels_width(avail_w, end_w, channel_count(state)) {
                 ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 20.0;
+                    ui.spacing_mut().item_spacing.x = SECTION_GAP;
                     ui.allocate_ui_with_layout(
                         Vec2::new(channels_w, 40.0),
                         Layout::left_to_right(Align::Center),
@@ -49,8 +50,28 @@ pub fn show(ui: &mut Ui, p: &Palette, state: &mut UiState, actions: &mut ActionC
                         draw_end_controls_rtl(ui, p, state, actions);
                     });
                 });
+            } else {
+                draw_channels(ui, p, state, actions, avail_w);
+                ui.add_space(12.0);
+                draw_end_controls(ui, p, state, actions);
             }
         });
+}
+
+fn channel_count(state: &UiState) -> usize {
+    if state.settings.audio.global_volume_override {
+        4
+    } else {
+        3
+    }
+}
+
+/// Width left for the channels beside the end controls, or `None` if they need their own row.
+fn one_row_channels_width(avail_w: f32, end_w: f32, channels: usize) -> Option<f32> {
+    let channels_w = avail_w - end_w - SECTION_GAP;
+    let n = channels as f32;
+    let min_w = n * MIN_ONE_ROW_CHANNEL_W + (n - 1.0) * CHANNEL_GAP;
+    (channels_w >= min_w).then_some(channels_w)
 }
 
 fn draw_channels(
@@ -63,10 +84,9 @@ fn draw_channels(
     let audio = state.settings.audio.clone();
     let levels = state.levels;
     let mic_off = audio.mic_muted || !audio.mic_passthrough;
-    let count: usize = if audio.global_volume_override { 4 } else { 3 };
-    let gap = 16.0;
-    let min_col = 150.0;
-    let cols = (((avail_w + gap) / (min_col + gap)).floor() as usize).clamp(1, count);
+    let count = channel_count(state);
+    let gap = CHANNEL_GAP;
+    let cols = (((avail_w + gap) / (MIN_CHANNEL_W + gap)).floor() as usize).clamp(1, count);
     let col_w = ((avail_w - gap * (cols as f32 - 1.0)) / cols as f32).max(135.0);
 
     let mut ch_idx = 0usize;
@@ -292,7 +312,7 @@ fn draw_channel_body(
 
 fn draw_end_controls(ui: &mut Ui, p: &Palette, state: &mut UiState, actions: &mut ActionCtx<'_>) {
     ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::splat(10.0);
+        ui.spacing_mut().item_spacing = Vec2::splat(END_GAP);
         draw_stop_all(ui, p, state, actions);
         draw_output_status(ui, p, state);
     });
@@ -304,9 +324,20 @@ fn draw_end_controls_rtl(
     state: &mut UiState,
     actions: &mut ActionCtx<'_>,
 ) {
-    ui.spacing_mut().item_spacing.x = 10.0;
+    ui.spacing_mut().item_spacing.x = END_GAP;
     draw_output_status(ui, p, state);
     draw_stop_all(ui, p, state, actions);
+}
+
+fn stop_all_width(ui: &Ui, state: &UiState) -> f32 {
+    let hk = state.settings.hotkeys.stop_all.as_deref();
+    pill_button_width(
+        ui,
+        "Stop all",
+        Some(IconName::Stop),
+        hk,
+        Some(state.platform),
+    )
 }
 
 fn draw_stop_all(ui: &mut Ui, p: &Palette, state: &UiState, actions: &mut ActionCtx<'_>) {
@@ -335,8 +366,8 @@ fn draw_stop_all(ui: &mut Ui, p: &Palette, state: &UiState, actions: &mut Action
     }
 }
 
-fn draw_output_status(ui: &mut Ui, p: &Palette, state: &mut UiState) {
-    let label = mic_label(&state.virtual_status).map(str::to_owned);
+fn output_status(state: &UiState) -> (Tone, String) {
+    let label = mic_label(&state.virtual_status);
     let fallback = state.streams.mic.as_ref().is_some_and(|s| s.fallback)
         || state.streams.monitor.as_ref().is_some_and(|s| s.fallback);
 
@@ -355,26 +386,29 @@ fn draw_output_status(ui: &mut Ui, p: &Palette, state: &mut UiState) {
     let text = if tone == Tone::Bad {
         "Voice apps can’t hear Lyra".to_owned()
     } else {
-        let short = label
-            .as_deref()
-            .unwrap_or("")
-            .split('(')
-            .next()
-            .unwrap_or("")
-            .trim();
+        let short = label.unwrap_or("").split('(').next().unwrap_or("").trim();
         format!("Voice apps use {short}")
     };
+    (tone, text)
+}
 
-    let tooltip = match &label {
+fn output_status_width(ui: &Ui, state: &UiState) -> f32 {
+    let (_, text) = output_status(state);
+    let g = ui
+        .painter()
+        .layout_no_wrap(text, font_body(13.0), Color32::PLACEHOLDER);
+    (13.0 + 8.0 + 9.0 + g.size().x + 14.0).min(280.0)
+}
+
+fn draw_output_status(ui: &mut Ui, p: &Palette, state: &mut UiState) {
+    let (tone, text) = output_status(state);
+    let tooltip = match mic_label(&state.virtual_status) {
         Some(l) => format!("Select \"{l}\" as the microphone in Discord, OBS or your game"),
         None => "Open audio settings".into(),
     };
 
     let font = font_body(13.0);
-    let g = ui
-        .painter()
-        .layout_no_wrap(text.clone(), font.clone(), p.muted);
-    let w = (13.0 + 8.0 + 9.0 + g.size().x + 14.0).min(280.0);
+    let w = output_status_width(ui, state);
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, 36.0), Sense::click());
     if resp.hovered() {
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
@@ -425,5 +459,27 @@ enum Tone {
     Bad,
 }
 
-#[allow(dead_code)]
-fn _keep_color32(_: Color32) {}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn channels_never_overlap_the_end_controls() {
+        for channels in [3, 4] {
+            for end_w in [300.0, 340.0, 480.0] {
+                for avail_w in (300..1600).map(|w| w as f32) {
+                    if let Some(w) = one_row_channels_width(avail_w, end_w, channels) {
+                        assert!(w + SECTION_GAP + end_w <= avail_w + 0.01);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn end_controls_wrap_when_channels_would_be_too_narrow() {
+        assert_eq!(one_row_channels_width(978.0, 350.0, 3), Some(608.0));
+        assert_eq!(one_row_channels_width(977.0, 350.0, 3), None);
+        assert_eq!(one_row_channels_width(978.0, 350.0, 4), None);
+    }
+}

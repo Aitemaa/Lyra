@@ -195,8 +195,6 @@ fn demo_snapshot(theme: Theme) -> Snapshot {
     settings.audio.mic_gain = 1.0;
     settings.audio.sounds_to_mic_gain = 0.85;
     settings.audio.sounds_to_monitor_gain = 0.55;
-    // No "Stop all" hotkey: its keycaps make the strip's end controls wider than the space
-    // `mixer_strip` reserves for them, and they would overlap the last fader.
     settings.hotkeys.toggle_mute = Some("Ctrl+Alt+M".into());
     Snapshot {
         settings,
