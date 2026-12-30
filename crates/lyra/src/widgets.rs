@@ -30,6 +30,44 @@ pub fn pill_button(
     pill_button_with_keycaps(ui, p, label, icon, None, None, variant, enabled)
 }
 
+/// Width `pill_button_with_keycaps` takes up for the same content.
+pub fn pill_button_width(
+    ui: &Ui,
+    label: &str,
+    icon: Option<IconName>,
+    hotkey_str: Option<&str>,
+    platform: Option<&str>,
+) -> f32 {
+    let text =
+        ui.painter()
+            .layout_no_wrap(label.to_owned(), font_medium(14.0), Color32::PLACEHOLDER);
+    let icon_w = icon.map_or(0.0, |ic| pill_icon_size(ic) + 8.0);
+    let caps = pill_keycaps(hotkey_str, platform);
+    let caps_w = if caps.is_empty() {
+        0.0
+    } else {
+        8.0 + measure_keycaps(ui, &caps, true)
+    };
+    text.size().x + icon_w + caps_w + PILL_PAD_X * 2.0
+}
+
+const PILL_PAD_X: f32 = 16.0;
+
+fn pill_icon_size(icon: IconName) -> f32 {
+    if matches!(icon, IconName::Stop) {
+        14.0
+    } else {
+        17.0
+    }
+}
+
+fn pill_keycaps(hotkey_str: Option<&str>, platform: Option<&str>) -> Vec<String> {
+    match (hotkey_str, platform) {
+        (Some(hk), Some(plat)) => hotkey::keycaps(hk, plat),
+        _ => Vec::new(),
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn pill_button_with_keycaps(
     ui: &mut Ui,
@@ -42,32 +80,9 @@ pub fn pill_button_with_keycaps(
     enabled: bool,
 ) -> Response {
     let font = font_medium(14.0);
-    let text_galley = ui
-        .painter()
-        .layout_no_wrap(label.to_owned(), font.clone(), p.text);
-    let icon_sz = if matches!(icon, Some(IconName::Stop)) {
-        14.0
-    } else {
-        17.0
-    };
-    let mut inner_w = text_galley.size().x;
-    if icon.is_some() {
-        inner_w += icon_sz + 8.0;
-    }
-    let caps: Vec<String> = match (hotkey_str, platform) {
-        (Some(hk), Some(plat)) => hotkey::keycaps(hk, plat),
-        _ => Vec::new(),
-    };
-    let caps_w = if caps.is_empty() {
-        0.0
-    } else {
-        8.0 + measure_keycaps(ui, &caps, true)
-    };
-    inner_w += caps_w;
-
-    let pad_x = 16.0;
-    let height = 36.0;
-    let size = Vec2::new(inner_w + pad_x * 2.0, height);
+    let caps = pill_keycaps(hotkey_str, platform);
+    let width = pill_button_width(ui, label, icon, hotkey_str, platform);
+    let size = Vec2::new(width, 36.0);
     let sense = if enabled {
         Sense::click()
     } else {
@@ -130,9 +145,10 @@ pub fn pill_button_with_keycaps(
             painter.rect_stroke(rect, radius, Stroke::new(1.0, border), StrokeKind::Inside);
         }
 
-        let mut x = rect.min.x + pad_x;
+        let mut x = rect.min.x + PILL_PAD_X;
         let cy = rect.center().y;
         if let Some(ic) = icon {
+            let icon_sz = pill_icon_size(ic);
             paint_icon(painter, Pos2::new(x + icon_sz * 0.5, cy), icon_sz, ic, fg);
             x += icon_sz + 8.0;
         }
