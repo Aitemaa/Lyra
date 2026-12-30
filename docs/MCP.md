@@ -19,7 +19,7 @@ flowchart LR
 
 1. Install or update Lyra so both `lyra` and `lyractl` are built and on your `PATH`:
    - **Linux:** `./scripts/install.sh`
-   - **Windows:** `powershell -ExecutionPolicy Bypass -File scripts\install.ps1`
+   - **Windows:** the installer from the [latest release](https://github.com/Aitemaa/Lyra/releases/latest), or `powershell -ExecutionPolicy Bypass -File scripts\install.ps1`
 2. Start the **Lyra** desktop app. (`lyractl mcp` talks to the running app over its local IPC socket; if Lyra is closed, tool calls return a clear `isError: true` message asking you to launch it.)
 3. Register `lyractl mcp` in your MCP client.
 

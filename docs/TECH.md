@@ -556,7 +556,7 @@ The backend trait already treats the virtual device as just another output, so a
 
 ## 16. Packaging and release
 
-- **Windows:** Tauri NSIS installer, per-user install (no admin needed). WebView2 via the download bootstrapper. Code signing through the SignPath Foundation's free program for open-source projects (apply before v0.1); unsigned builds until approved.
+- **Windows:** Inno Setup installer (`packaging/windows/lyra.iss`), per-user install by default (no admin needed), plus a standalone `lyra.exe` and a zip. Code signing through the SignPath Foundation's free program for open-source projects (apply before v0.1); unsigned builds until approved.
 - **Linux:** AppImage, `.deb` and `.rpm` from the Tauri bundler; AUR `lyra-bin` package (v0.2). Runtime dependencies: `webkit2gtk-4.1`, `libpulse` (provided by PulseAudio or pipewire-pulse).
 - `lyractl` ships inside both packages and is put on `PATH` (Linux packages) or next to the app (Windows, with an optional "Add to PATH" installer checkbox).
 - **CI release:** pushing a `v*` tag runs `tauri-action` on Windows and Linux runners, builds bundles and `lyractl`, and uploads them to a draft GitHub release.

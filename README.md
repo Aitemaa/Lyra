@@ -107,17 +107,27 @@ Done:
 Next:
 
 1. Push-to-talk assist (Windows), Wayland global shortcuts portal, board export/import, auto-update
-2. Installers and code signing
+2. Code signing and Linux packages
 3. More voice effects (robot, reverb, echo)
 4. AI voice conversion (maybe, needs a GPU)
 
 ## Install
 
-There are no downloadable installers yet. The install scripts build Lyra Audio from source and install it for your user only, with no admin rights needed. The first build takes about a minute.
+Windows has a downloadable installer. On Linux, or to build from source on either platform, use the install scripts. They install Lyra Audio for your user only, with no admin rights needed, and the first build takes about a minute.
 
 ### Windows 10 and 11
 
 1. Install [VB-CABLE](https://vb-audio.com/Cable/), the free virtual cable Lyra plays into so Discord and games can hear your sounds. Unzip it, right-click `VBCABLE_Setup_x64.exe`, choose **Run as administrator**, click **Install Driver**, and restart if asked.
+2. Download `lyra-<version>-windows-x64-setup.exe` from the [latest release](https://github.com/Aitemaa/Lyra/releases/latest) and run it. It installs for your user only unless you choose all users. The installer isn't code-signed yet, so if SmartScreen stops it, choose **More info → Run anyway**.
+3. Lyra Audio opens when the install finishes and walks you through setup. Next time, start it from the Start menu.
+
+Lyra goes into `%LOCALAPPDATA%\Programs\Lyra`, and `lyractl` is on your PATH in new terminal windows. To uninstall, use **Settings → Apps**. Your sounds and settings are kept.
+
+Don't want to install it? The same release has a standalone `lyra.exe`, and a zip that also includes `lyractl.exe`.
+
+#### Build from source on Windows
+
+1. Install VB-CABLE as above.
 2. Open PowerShell and run:
 
    ```powershell
@@ -129,11 +139,8 @@ There are no downloadable installers yet. The install scripts build Lyra Audio f
    `-InstallDeps` uses winget to install whatever is missing: Rust and the Visual Studio C++ build tools. If it installs anything, open a new PowerShell window, `cd` back into the repo folder, and run the same command without `-InstallDeps`.
 
    No git? On GitHub, choose **Code → Download ZIP**, unzip it, and run the script from that folder.
-3. Lyra Audio opens when the install finishes and walks you through setup. Next time, start it from the Start menu.
 
-Lyra goes into `%LOCALAPPDATA%\Programs\Lyra`, and `lyractl` is on your PATH in new terminal windows.
-
-To uninstall:
+This installs into the same folder as the installer. To uninstall a source build:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\install.ps1 -Uninstall
@@ -155,7 +162,7 @@ To uninstall, run `./scripts/install.sh --uninstall`. Your sounds and settings s
 
 ### Updating
 
-To update on either platform, run `git pull` in the repo folder and run the install script again.
+On Windows, download and run the newest installer. If you built from source, run `git pull` in the repo folder and run the install script again.
 
 ## Development
 

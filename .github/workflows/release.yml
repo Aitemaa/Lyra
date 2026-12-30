@@ -1,8 +1,8 @@
 name: Release
 
-# Push a version tag (git tag v0.1.1 && git push origin v0.1.1) to build the Windows release zip and
-# attach it to a draft GitHub release. "Run workflow" in the Actions tab builds it without a release,
-# and keeps the archive as a downloadable artifact instead.
+# Push a version tag (git tag v0.1.1 && git push origin v0.1.1) to build the Windows installer,
+# standalone exe and zip, and attach them to a draft GitHub release. "Run workflow" in the Actions tab
+# builds them without a release, and keeps them as a downloadable artifact instead.
 on:
   push:
     tags: ['v*']
@@ -33,6 +33,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
 
       - name: Build Lyra Audio and lyractl
+        env:
+          # Lets the exes run on PCs without the Visual C++ runtime installed.
+          RUSTFLAGS: -C target-feature=+crt-static
         run: cargo build --release -p lyra -p lyractl
 
       - name: Package Windows release zip
@@ -45,18 +48,37 @@ jobs:
           Copy-Item LICENSE $stage/
           Compress-Archive -Path "$stage/*" -DestinationPath "$stage.zip" -Force
 
-      - name: Attach the release archive to a draft release
+      - name: Build the Inno Setup installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup --no-progress -y
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          $release = (Resolve-Path target/release).Path
+          & $iscc /Q "/DAppVersion=${{ steps.version.outputs.version }}" "/DSourceDir=$release" "/DOutputDir=$release" packaging/windows/lyra.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Attach the installer, exe and zip to a draft release
         if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v3
         with:
-          files: target/release/lyra-*-windows-x64.zip
+          files: |
+            target/release/lyra-*-windows-x64-setup.exe
+            target/release/lyra.exe
+            target/release/lyra-*-windows-x64.zip
+          fail_on_unmatched_files: true
           draft: true
           generate_release_notes: true
 
-      - name: Keep the archive as an artifact
+      - name: Keep the installer, exe and zip as an artifact
         if: github.ref_type != 'tag'
         uses: actions/upload-artifact@v7
         with:
           name: lyra-windows-x64
-          path: target/release/lyra-*-windows-x64.zip
+          path: |
+            target/release/lyra-*-windows-x64-setup.exe
+            target/release/lyra.exe
+            target/release/lyra-*-windows-x64.zip
           if-no-files-found: error
