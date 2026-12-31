@@ -2,7 +2,7 @@
 
 use std::io::{self, BufRead, BufReader, Write};
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use interprocess::local_socket::prelude::*;
 use interprocess::local_socket::{ListenerOptions, Name, Stream};
@@ -10,6 +10,8 @@ use serde::{Deserialize, Serialize};
 
 pub const PROTOCOL_VERSION: u32 = 1;
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(5);
+pub const QUIT_TIMEOUT: Duration = Duration::from_secs(15);
+const QUIT_POLL_INTERVAL: Duration = Duration::from_millis(100);
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "cmd", rename_all = "kebab-case")]
@@ -26,6 +28,7 @@ pub enum Request {
     },
     List,
     Show,
+    Quit,
     Status,
     ListBoards,
     SetBoard {
@@ -305,6 +308,37 @@ pub fn send_with_timeout(request: Request, timeout: Duration) -> io::Result<Resp
     }
 }
 
+/// Asks the running app to quit and waits until it has exited. Fails if it isn't running, is too
+/// old to know `quit`, or is still running after `timeout`.
+pub fn quit_and_wait(timeout: Duration) -> io::Result<()> {
+    let deadline = Instant::now() + timeout;
+    let reply = send(Request::Quit)?;
+    if let Some(error) = reply.error
+        && error.code == "BadRequest"
+    {
+        return Err(io::Error::other(
+            "the running version is too old for this command",
+        ));
+    }
+    while Instant::now() < deadline {
+        match send_with_timeout(Request::Quit, QUIT_POLL_INTERVAL) {
+            Err(e)
+                if !matches!(
+                    e.kind(),
+                    io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock
+                ) =>
+            {
+                return Ok(());
+            }
+            _ => thread::sleep(QUIT_POLL_INTERVAL),
+        }
+    }
+    Err(io::Error::new(
+        io::ErrorKind::TimedOut,
+        "it did not quit in time",
+    ))
+}
+
 fn send_blocking(request: Request, timeout: Option<Duration>) -> io::Result<Response> {
     let stream = Stream::connect(socket_name()?)?;
     if timeout.is_some() {
@@ -395,6 +429,8 @@ mod tests {
         );
         let stop_all: Envelope = serde_json::from_str(r#"{"v":1,"cmd":"stop-all"}"#).unwrap();
         assert_eq!(stop_all.request, Request::StopAll);
+        let quit: Envelope = serde_json::from_str(r#"{"v":1,"cmd":"quit"}"#).unwrap();
+        assert_eq!(quit.request, Request::Quit);
     }
 
     #[test]

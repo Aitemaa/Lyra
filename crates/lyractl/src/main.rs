@@ -18,6 +18,7 @@ const USAGE: &str = "usage: lyractl <command>
   voice on|off|<preset>       enable/disable voice changer or pick a preset
   voice pitch <semitones>     set custom pitch shift (-12 to +12)
   status                      print live status as JSON
+  quit                        quit Lyra and wait until it has exited
   mcp                         run an MCP (Model Context Protocol) server over stdio";
 
 fn main() -> ExitCode {
@@ -28,6 +29,16 @@ fn main() -> ExitCode {
             Err(e) => {
                 eprintln!("lyractl mcp: {e}");
                 ExitCode::FAILURE
+            }
+        };
+    }
+
+    if args.len() == 1 && args[0] == "quit" {
+        return match lyra_ipc::quit_and_wait(lyra_ipc::QUIT_TIMEOUT) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("lyractl: couldn't quit Lyra ({e})");
+                ExitCode::from(2)
             }
         };
     }

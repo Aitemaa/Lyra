@@ -114,5 +114,6 @@ lyractl board <name|id>
 lyractl voice on|off|<preset>
 lyractl voice pitch <semitones>
 lyractl status
+lyractl quit
 lyractl mcp
 ```

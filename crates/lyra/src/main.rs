@@ -17,6 +17,7 @@ mod views;
 mod voices;
 mod widgets;
 
+use std::process::ExitCode;
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -41,10 +42,27 @@ impl EventSink for CoreSink {
     }
 }
 
-fn main() {
+fn main() -> ExitCode {
+    match std::env::args().nth(1).as_deref() {
+        Some("--version" | "-V") => {
+            println!("lyra {VERSION}");
+            return ExitCode::SUCCESS;
+        }
+        Some("quit") => {
+            return match lyra_ipc::quit_and_wait(lyra_ipc::QUIT_TIMEOUT) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(e) => {
+                    eprintln!("lyra: couldn't quit Lyra ({e})");
+                    ExitCode::FAILURE
+                }
+            };
+        }
+        _ => {}
+    }
+
     // Atomic single-instance lock: if another Lyra is running, ask it to show itself and exit.
     let Some(_instance_guard) = ipc::acquire_single_instance() else {
-        return;
+        return ExitCode::SUCCESS;
     };
 
     let paths = platform::app_paths();
@@ -136,6 +154,7 @@ fn main() {
         open_window = true;
     }
     app.shutdown_once();
+    ExitCode::SUCCESS
 }
 
 fn native_options(visible: bool, size: Option<egui::Vec2>) -> eframe::NativeOptions {
