@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Builds Lyra Audio from source and installs it for the current user (no root needed).
+# Installs Lyra Audio for the current user (no root needed), building it first in a source checkout.
 #
-#   ./scripts/install.sh              build and install into ~/.local
+#   ./scripts/install.sh              install into ~/.local
 #   ./scripts/install.sh --deps       first install build dependencies (pacman, apt or dnf; uses sudo)
 #   ./scripts/install.sh --uninstall  remove Lyra Audio (your sounds and settings are kept)
 #
@@ -17,6 +17,12 @@ DESKTOP_FILE="$APPS_DIR/$APP_ID.desktop"
 AUTOSTART_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/Lyra.desktop"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MIN_RUST="1.95"
+BIN_SRC="$ROOT/target/release"
+BUNDLED=0
+if [ -x "$ROOT/lyra" ] && [ -x "$ROOT/lyractl" ]; then
+    BIN_SRC="$ROOT"
+    BUNDLED=1
+fi
 
 say() { printf '\033[1;35m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33mwarning:\033[0m %s\n' "$*" >&2; }
@@ -88,8 +94,8 @@ install_files() {
     if pgrep -x lyra >/dev/null 2>&1; then
         warn "Lyra Audio is running; quit it and start it again to use the new version."
     fi
-    install -Dm755 "$ROOT/target/release/lyra" "$BIN_DIR/lyra"
-    install -Dm755 "$ROOT/target/release/lyractl" "$BIN_DIR/lyractl"
+    install -Dm755 "$BIN_SRC/lyra" "$BIN_DIR/lyra"
+    install -Dm755 "$BIN_SRC/lyractl" "$BIN_DIR/lyractl"
     install -Dm644 "$ROOT/assets/icons/32x32.png" "$ICONS_DIR/32x32/apps/lyra.png"
     install -Dm644 "$ROOT/assets/icons/128x128.png" "$ICONS_DIR/128x128/apps/lyra.png"
     install -Dm644 "$ROOT/assets/icons/128x128@2x.png" "$ICONS_DIR/256x256/apps/lyra.png"
@@ -114,13 +120,15 @@ EOF
 main() {
     case "${1:-}" in
         --uninstall) uninstall; return ;;
-        --deps) install_deps ;;
+        --deps) [ "$BUNDLED" -eq 1 ] || install_deps ;;
         "") ;;
         -h|--help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; return ;;
         *) die "unknown option: $1 (try --help)" ;;
     esac
-    check_tools
-    build
+    if [ "$BUNDLED" -eq 0 ]; then
+        check_tools
+        build
+    fi
     install_files
 
     say "Lyra Audio is installed."

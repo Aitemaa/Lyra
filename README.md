@@ -113,7 +113,7 @@ Next:
 
 ## Install
 
-Windows has a downloadable installer. On Linux, or to build from source on either platform, use the install scripts. They install Lyra Audio for your user only, with no admin rights needed, and the first build takes about a minute.
+Both platforms have a download. To build from source instead, use the install scripts. Either way, Lyra Audio is installed for your user only, with no admin rights needed. The first build takes about a minute.
 
 ### Windows 10 and 11
 
@@ -148,6 +148,14 @@ powershell -ExecutionPolicy Bypass -File scripts\install.ps1 -Uninstall
 
 ### Linux
 
+Download `lyra-<version>-linux-x64.tar.gz` from the [latest release](https://github.com/Aitemaa/Lyra/releases/latest) (needs glibc 2.35 or newer, such as Ubuntu 22.04 or Debian 12), unpack it, and run:
+
+```sh
+./scripts/install.sh
+```
+
+#### Build from source on Linux
+
 ```sh
 git clone https://github.com/Aitemaa/Lyra.git
 cd Lyra
@@ -162,7 +170,7 @@ To uninstall, run `./scripts/install.sh --uninstall`. Your sounds and settings s
 
 ### Updating
 
-On Windows, download and run the newest installer. If you built from source, run `git pull` in the repo folder and run the install script again.
+Download the newest release and run its installer (`./scripts/install.sh` on Linux). If you built from source, run `git pull` in the repo folder and run the install script again.
 
 ## Development
 
