@@ -1,7 +1,7 @@
 name: Release
 
 # Push a version tag (git tag v0.1.1 && git push origin v0.1.1) to build the Windows installer,
-# standalone exe and zip, and attach them to a draft GitHub release. "Run workflow" in the Actions tab
+# standalone exe and zip, and the Linux tarball, and attach them to a draft GitHub release. "Run workflow" in the Actions tab
 # builds them without a release, and keeps them as a downloadable artifact instead.
 on:
   push:
@@ -81,4 +81,74 @@ jobs:
             target/release/lyra-*-windows-x64-setup.exe
             target/release/lyra.exe
             target/release/lyra-*-windows-x64.zip
+          if-no-files-found: error
+
+  linux:
+    # One job at a time, so both attach to the same draft release.
+    needs: windows
+    # A newer runner raises the minimum glibc of the binary.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the tag matches the app version
+        id: version
+        shell: bash
+        run: |
+          version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' crates/lyra/Cargo.toml | head -n1)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.ref_type }}" = "tag" ] && [ "${GITHUB_REF_NAME#v}" != "$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match version $version in crates/lyra/Cargo.toml. Bump the version, then tag again."
+            exit 1
+          fi
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libpulse-dev libxkbcommon-dev libgl1-mesa-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build Lyra Audio and lyractl
+        run: cargo build --release --locked -p lyra -p lyractl
+
+      - name: Package Linux tarball
+        run: |
+          name="lyra-${{ steps.version.outputs.version }}-linux-x64"
+          stage="target/release/$name"
+          mkdir -p "$stage/scripts" "$stage/assets/icons" "$stage/assets/fonts"
+          cp target/release/lyra target/release/lyractl LICENSE "$stage/"
+          cp scripts/install.sh "$stage/scripts/"
+          cp assets/icons/32x32.png assets/icons/128x128.png assets/icons/128x128@2x.png "$stage/assets/icons/"
+          cp assets/fonts/OFL.txt "$stage/assets/fonts/"
+          tar -C target/release -czf "$stage.tar.gz" "$name"
+
+      - name: Test the install script in the tarball
+        run: |
+          mkdir "$RUNNER_TEMP/try"
+          tar -C "$RUNNER_TEMP/try" -xzf target/release/lyra-*-linux-x64.tar.gz
+          export HOME="$RUNNER_TEMP/home"
+          "$RUNNER_TEMP"/try/*/scripts/install.sh
+          "$HOME/.local/bin/lyra" --version
+
+      - name: Attach the tarball to the draft release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v3
+        with:
+          files: target/release/lyra-*-linux-x64.tar.gz
+          fail_on_unmatched_files: true
+          draft: true
+          generate_release_notes: true
+
+      - name: Keep the tarball as an artifact
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v7
+        with:
+          name: lyra-linux-x64
+          path: target/release/lyra-*-linux-x64.tar.gz
           if-no-files-found: error

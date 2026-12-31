@@ -207,6 +207,10 @@ fn handle(slot: &IpcControllerSlot, cmd_tx: &Sender<AppCommand>, request: Reques
         let _ = cmd_tx.send(AppCommand::ShowWindow);
         return Response::ok();
     }
+    if request == Request::Quit {
+        let _ = cmd_tx.send(AppCommand::Quit);
+        return Response::ok();
+    }
 
     let Some(controller) = slot.wait(STARTUP_WAIT) else {
         return Response::error(
@@ -290,7 +294,7 @@ fn handle(slot: &IpcControllerSlot, cmd_tx: &Sender<AppCommand>, request: Reques
             status: Some(status_info(&core)),
             ..Response::default()
         }),
-        Request::Show => unreachable!(),
+        Request::Show | Request::Quit => unreachable!(),
     };
     result.unwrap_or_else(|e| Response::error(e.code(), e.to_string()))
 }

@@ -70,10 +70,15 @@ Filename: "{app}\lyra.exe"; Description: "Launch Lyra Audio"; Flags: nowait post
 
 [Code]
 // Closing the window only hides Lyra in the tray, so it has to be ended to replace its files.
+// `lyractl quit` lets it save and exit; taskkill covers versions without that command.
 procedure StopLyra();
 var
+  CtlPath: String;
   ResultCode: Integer;
 begin
+  CtlPath := ExpandConstant('{app}\lyractl.exe');
+  if FileExists(CtlPath) then
+    Exec(CtlPath, 'quit', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM lyra.exe /IM lyractl.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Sleep(500);
 end;

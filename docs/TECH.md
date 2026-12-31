@@ -329,11 +329,11 @@ lyractl stop-all               lyractl mute [on|off|toggle]
 lyractl list                   lyractl boards
 lyractl board <name|id>        lyractl voice on|off|<preset>
 lyractl voice pitch <st>       lyractl status
-lyractl mcp
+lyractl quit                   lyractl mcp
 ```
 
 - Transport: named pipe `lyra-<USERNAME>` on Windows, `$XDG_RUNTIME_DIR/lyra.sock` on Linux.
-- Protocol (`v: 1`): one JSON object per line, request/response. Commands: `play`, `stop`, `stop-all`, `mute`, `list`, `show`, `status`, `list-boards`, `set-board`, `set-voice`, and `set-mixer`.
+- Protocol (`v: 1`): one JSON object per line, request/response. Commands: `play`, `stop`, `stop-all`, `mute`, `list`, `show`, `quit`, `status`, `list-boards`, `set-board`, `set-voice`, and `set-mixer`.
 
   ```json
   {"v":1,"cmd":"play","target":"airhorn"}
