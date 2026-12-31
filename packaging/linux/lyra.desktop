@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Lyra Audio
+GenericName=Soundboard
+Comment=Free soundboard with a virtual microphone
+Exec=lyra
+Icon=lyra
+Terminal=false
+Categories=AudioVideo;Audio;
+Keywords=soundboard;voice;microphone;discord;
+StartupWMClass=lyra
