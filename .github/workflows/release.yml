@@ -121,9 +121,10 @@ jobs:
         run: |
           name="lyra-${{ steps.version.outputs.version }}-linux-x64"
           stage="target/release/$name"
-          mkdir -p "$stage/scripts" "$stage/assets/icons" "$stage/assets/fonts"
+          mkdir -p "$stage/scripts" "$stage/packaging/linux" "$stage/assets/icons" "$stage/assets/fonts"
           cp target/release/lyra target/release/lyractl LICENSE "$stage/"
           cp scripts/install.sh "$stage/scripts/"
+          cp packaging/linux/lyra.desktop "$stage/packaging/linux/"
           cp assets/icons/32x32.png assets/icons/128x128.png assets/icons/128x128@2x.png "$stage/assets/icons/"
           cp assets/fonts/OFL.txt "$stage/assets/fonts/"
           tar -C target/release -czf "$stage.tar.gz" "$name"
@@ -135,6 +136,7 @@ jobs:
           export HOME="$RUNNER_TEMP/home"
           "$RUNNER_TEMP"/try/*/scripts/install.sh
           "$HOME/.local/bin/lyra" --version
+          grep -qxF "Exec=$HOME/.local/bin/lyra" "$HOME/.local/share/applications/io.github.aitemaa.lyra.desktop"
 
       - name: Attach the tarball to the draft release
         if: github.ref_type == 'tag'

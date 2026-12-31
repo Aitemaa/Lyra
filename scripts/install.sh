@@ -99,20 +99,8 @@ install_files() {
     install -Dm644 "$ROOT/assets/icons/32x32.png" "$ICONS_DIR/32x32/apps/lyra.png"
     install -Dm644 "$ROOT/assets/icons/128x128.png" "$ICONS_DIR/128x128/apps/lyra.png"
     install -Dm644 "$ROOT/assets/icons/128x128@2x.png" "$ICONS_DIR/256x256/apps/lyra.png"
-    mkdir -p "$APPS_DIR"
-    cat >"$DESKTOP_FILE" <<EOF
-[Desktop Entry]
-Type=Application
-Name=Lyra Audio
-GenericName=Soundboard
-Comment=Free soundboard with a virtual microphone
-Exec=$BIN_DIR/lyra
-Icon=lyra
-Terminal=false
-Categories=AudioVideo;Audio;
-Keywords=soundboard;voice;microphone;discord;
-StartupWMClass=lyra
-EOF
+    install -Dm644 "$ROOT/packaging/linux/lyra.desktop" "$DESKTOP_FILE"
+    sed -i "s|^Exec=lyra$|Exec=$BIN_DIR/lyra|" "$DESKTOP_FILE"
     command -v update-desktop-database >/dev/null && update-desktop-database -q "$APPS_DIR" 2>/dev/null || true
     command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -qtf "$ICONS_DIR" 2>/dev/null || true
 }
